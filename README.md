@@ -10,6 +10,27 @@ A powerful desktop application that automatically generates comprehensive docume
 - **Spring Boot**: Maven/Gradle projects with Java
 - **General**: Any codebase with JavaScript, TypeScript, Python, etc.
 
+### 🔗 JIRA Integration
+- Link commits to JIRA tickets automatically
+- Fetch JIRA ticket history and details
+- Generate documentation for specific JIRA tickets
+- Track code changes by JIRA ticket
+- Export JIRA-linked documentation as markdown
+
+### ⏰ Scheduled Documentation with n8n
+- Schedule automatic documentation generation
+- n8n webhook integration for workflow automation
+- Cron-based scheduling for periodic updates
+- Timeline comparison for tracking project evolution
+- Automated reports for date ranges
+
+### 📈 Timeline & Change Tracking
+- Create snapshots of project state over time
+- Compare changes between time periods
+- Track file modifications and author activity
+- Generate timeline comparison reports
+- Visual change history
+
 ### 🤖 Multiple AI Providers
 - **Local AI**: Ollama integration for privacy-focused, offline documentation generation
 - **Claude**: Anthropic's Claude API for high-quality documentation
@@ -230,6 +251,92 @@ MIT License - see LICENSE file for details
 - For local AI, ensure model is downloaded
 - Check console for detailed error messages
 
+## New Features
+
+### JIRA Integration
+
+Link your commits to JIRA tickets and generate comprehensive documentation:
+
+```typescript
+import { JiraService } from './src/services/jira/jira-service';
+import { JiraDocumentationGenerator } from './src/services/documentation/jira-doc-generator';
+
+// Initialize JIRA
+const jiraService = new JiraService({
+  host: 'your-company.atlassian.net',
+  username: 'email@company.com',
+  password: 'your-api-token',
+});
+
+// Generate documentation for JIRA tickets
+const jiraDocGen = new JiraDocumentationGenerator(
+  '/path/to/project',
+  jiraService,
+  aiManager
+);
+
+const docs = await jiraDocGen.generateAllTicketDocumentation({
+  projectPath: '/path/to/project',
+  outputPath: '/path/to/docs',
+  includeCodeDiff: true,
+  includeHistory: true,
+  generateSummary: true,
+});
+```
+
+### n8n Workflow Automation
+
+See [N8N_SETUP.md](./N8N_SETUP.md) for detailed setup instructions.
+
+Quick start:
+1. Start the webhook service on port 3100
+2. Configure n8n workflows to trigger documentation
+3. Schedule periodic documentation generation
+4. Integrate with JIRA webhooks for automatic updates
+
+### Timeline Comparison
+
+Track your project's evolution over time:
+
+```typescript
+import { TimelineService } from './src/services/timeline/timeline-service';
+
+const timeline = new TimelineService('/path/to/project');
+
+// Create snapshot
+await timeline.createSnapshot();
+
+// Compare with previous
+const comparison = await timeline.compareWithPrevious();
+
+// Export as markdown
+const markdown = timeline.exportComparisonAsMarkdown(comparison);
+```
+
+### Scheduling
+
+Schedule automatic documentation generation:
+
+```typescript
+import { SchedulerService } from './src/services/scheduler/scheduler-service';
+
+const scheduler = new SchedulerService();
+
+scheduler.createSchedule({
+  name: 'Daily Docs',
+  cronExpression: '0 2 * * *', // 2 AM daily
+  enabled: true,
+  projectPath: '/path/to/project',
+  outputPath: '/path/to/docs',
+  includeJira: true,
+  compareTimeline: true,
+});
+```
+
 ## Support
 
 For issues, questions, or feature requests, please open an issue on GitHub.
+
+## Additional Documentation
+
+- [N8N Setup Guide](./N8N_SETUP.md) - Complete guide for n8n integration and workflow automation

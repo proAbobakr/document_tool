@@ -6,6 +6,7 @@ export interface GitCommit {
   message: string;
   author: string;
   files: string[];
+  jiraTickets?: string[];
 }
 
 export interface GitDiff {
@@ -30,10 +31,19 @@ export interface GitRelease {
 export class GitService {
   private git: SimpleGit;
   private repoPath: string;
+  private readonly JIRA_TICKET_PATTERN = /\b([A-Z]{2,10}-\d+)\b/g;
 
   constructor(repoPath: string) {
     this.repoPath = repoPath;
     this.git = simpleGit(repoPath);
+  }
+
+  /**
+   * Extract JIRA ticket IDs from text (commit message or branch name)
+   */
+  extractJiraTickets(text: string): string[] {
+    const matches = text.match(this.JIRA_TICKET_PATTERN);
+    return matches ? Array.from(new Set(matches)) : [];
   }
 
   async isGitRepository(): Promise<boolean> {
@@ -56,12 +66,14 @@ export class GitService {
 
       for (const commit of log.all) {
         const files = await this.getCommitFiles(commit.hash);
+        const jiraTickets = this.extractJiraTickets(commit.message);
         commits.push({
           hash: commit.hash,
           date: commit.date,
           message: commit.message,
           author: commit.author_name,
           files,
+          jiraTickets: jiraTickets.length > 0 ? jiraTickets : undefined,
         });
       }
 
@@ -212,16 +224,51 @@ export class GitService {
       const log = await this.git.log({ file: filePath, maxCount: limit });
 
       return await Promise.all(
-        log.all.map(async commit => ({
-          hash: commit.hash,
-          date: commit.date,
-          message: commit.message,
-          author: commit.author_name,
-          files: [filePath],
-        }))
+        log.all.map(async commit => {
+          const jiraTickets = this.extractJiraTickets(commit.message);
+          return {
+            hash: commit.hash,
+            date: commit.date,
+            message: commit.message,
+            author: commit.author_name,
+            files: [filePath],
+            jiraTickets: jiraTickets.length > 0 ? jiraTickets : undefined,
+          };
+        })
       );
     } catch {
       return [];
     }
+  }
+
+  /**
+   * Get commits grouped by JIRA tickets
+   */
+  async getCommitsByJiraTicket(): Promise<Map<string, GitCommit[]>> {
+    const commits = await this.getCommits(200);
+    const ticketMap = new Map<string, GitCommit[]>();
+
+    for (const commit of commits) {
+      if (commit.jiraTickets) {
+        for (const ticket of commit.jiraTickets) {
+          if (!ticketMap.has(ticket)) {
+            ticketMap.set(ticket, []);
+          }
+          ticketMap.get(ticket)!.push(commit);
+        }
+      }
+    }
+
+    return ticketMap;
+  }
+
+  /**
+   * Get commits for a specific JIRA ticket
+   */
+  async getCommitsForJiraTicket(ticketId: string): Promise<GitCommit[]> {
+    const commits = await this.getCommits(200);
+    return commits.filter(commit =>
+      commit.jiraTickets?.includes(ticketId)
+    );
   }
 }
